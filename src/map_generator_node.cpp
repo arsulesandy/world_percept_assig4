@@ -7,7 +7,6 @@
 
 #include <world_percept_assig4/UpdateObjectList.h>
 #include <world_percept_assig4/SetInitTiagoPose.h>
-
 //add the new libraries for the new service
 #include <world_percept_assig4/GetSceneObjectList.h>
 
@@ -41,13 +40,10 @@ public:
 
         update_obj_list_srv_ = nh.advertiseService(srv_update_obj_name_, &MapGenerator::srv_update_callback, this);
 
-        
+
         // publish the current position
         tf_timer_ = nh.createTimer(ros::Duration(1), &MapGenerator::tf_timer_callback, this);
-    
-        //Advertising the new service
-        srv_get_scene_name_ = "get_scene_object_list";
-        get_scene_obj_srv_ = nh.advertiseService(srv_get_scene_name_, &MapGenerator::srv_get_scene_obj_callback, this);
+
 
     };
 
@@ -71,8 +67,7 @@ bool srv_update_callback(world_percept_assig4::UpdateObjectList::Request  &req,
     ROS_INFO_STREAM("Object Pose: "<<req.object_pose);
 
     //Push the information that is obtained from the client via the request variables
-    //TODO: Use the correct variables here 
-    map_objs_.push_back(std::make_pair("something",geometry_msgs::Pose())); 
+    map_objs_.push_back(std::make_pair(req.object_name, req.object_pose));
 
     for (size_t i = 0; i < map_objs_.size(); i++)
     {
@@ -152,29 +147,25 @@ void tf_timer_callback(const ros::TimerEvent& e)
 
     // Get the current time
     ros::Time aux_time = ros::Time::now();
-    
+
     for (size_t i = 0; i < map_objs_.size(); i++)
     {
         geometry_msgs::TransformStamped ts;
-        
-        std::string object_name = "string"; //TODO: use the correct variable 
-        geometry_msgs::Pose obj_pose = geometry_msgs::Pose(); //TODO: use the correct variable 
+
+        const std::string& object_name = map_objs_.at(i).first;
+        const geometry_msgs::Pose& obj_pose = map_objs_.at(i).second;
 
         // TF object to populate our TF message
         tf2::Transform tf;
 
-        //TODO: use the correct variable to define the right object position 
-        tf.setOrigin(tf2::Vector3(0,0,0)); 
-
-        //TODO: use the correct variable to define the right object orientation 
-        tf.setRotation(tf2::Quaternion(0,0,0,1)); 
+        tf.setOrigin(tf2::Vector3(obj_pose.position.x, obj_pose.position.y, obj_pose.position.z));
+        tf.setRotation(tf2::Quaternion(obj_pose.orientation.x, obj_pose.orientation.y, obj_pose.orientation.z, obj_pose.orientation.w));
 
         // Transform the TF object to TF message
         ts.transform = tf2::toMsg(tf);
 
         // Set the reference frame for the TF (parent link)
-        //TODO: Define the right reference frame 
-        ts.header.frame_id = "dummy";
+        ts.header.frame_id = "world";
         // Set the time stamp for the message
         ts.header.stamp = aux_time;
         // Set the name for the TF
