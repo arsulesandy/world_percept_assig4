@@ -7,10 +7,10 @@
 
 #include <world_percept_assig4/UpdateObjectList.h>
 #include <world_percept_assig4/SetInitTiagoPose.h>
-//add the new libraries for the new service
 #include <world_percept_assig4/GetSceneObjectList.h>
 
 #include <gazebo_msgs/ModelStates.h>
+#include <geometry_msgs/Twist.h>
 
 class MapGenerator
 {
@@ -40,6 +40,8 @@ public:
 
         update_obj_list_srv_ = nh.advertiseService(srv_update_obj_name_, &MapGenerator::srv_update_callback, this);
 
+        srv_get_scene_name_ = "get_scene_object_list";
+        get_scene_obj_srv_ = nh.advertiseService(srv_get_scene_name_, &MapGenerator::srv_get_scene_obj_callback, this);
 
         // publish the current position
         tf_timer_ = nh.createTimer(ros::Duration(1), &MapGenerator::tf_timer_callback, this);
@@ -66,12 +68,19 @@ bool srv_update_callback(world_percept_assig4::UpdateObjectList::Request  &req,
     ROS_INFO_STREAM("Got new object: "<<req.object_name);
     ROS_INFO_STREAM("Object Pose: "<<req.object_pose);
 
-    //Push the information that is obtained from the client via the request variables
-    map_objs_.push_back(std::make_pair(req.object_name, req.object_pose));
-
-    for (size_t i = 0; i < map_objs_.size(); i++)
+    auto it = name2id.find(req.object_name);
+    if (it == name2id.end())
     {
-        ROS_INFO_STREAM(map_objs_.at(i).first<<": "<<map_objs_.at(i).second);
+        map_objs_.push_back(std::make_pair(req.object_name, req.object_pose));
+        const int idx = static_cast<int>(map_objs_.size() - 1);
+        name2id[req.object_name] = idx;
+        id2name[idx] = req.object_name;
+        ROS_INFO_STREAM("Object [" << req.object_name << "] inserted at slot " << idx);
+    }
+    else
+    {
+        map_objs_.at(it->second).second = req.object_pose;
+        ROS_INFO_STREAM("Object [" << req.object_name << "] pose updated.");
     }
 
     res.confirmation = true;
@@ -93,10 +102,17 @@ bool srv_update_callback(world_percept_assig4::UpdateObjectList::Request  &req,
 
         if (req.object_name == "all")
         {
-            //TODO A04.T01: copy all the pairs (names,poses) into the object list (0.5 pts)
-            for (auto &&pairs : map_objs_)
+            geometry_msgs::Twist zero_twist;
+
+            res.objects.name.clear();
+            res.objects.pose.clear();
+            res.objects.twist.clear();
+
+            for (const auto &entry : map_objs_)
             {
-               
+                res.objects.name.push_back(entry.first);
+                res.objects.pose.push_back(entry.second);
+                res.objects.twist.push_back(zero_twist);
             }
 
             res.obj_found = true;
@@ -112,8 +128,10 @@ bool srv_update_callback(world_percept_assig4::UpdateObjectList::Request  &req,
             // Get the index in the pair list
             int target_idx = name2id[req.object_name];
 
-            //TODO: A04.T01: Push the information that is obtained about the name and pose of the object found in the list in the response variable "res" (0.5pts)
-           
+            geometry_msgs::Twist zero_twist;
+            res.objects.name = {map_objs_.at(target_idx).first};
+            res.objects.pose = {map_objs_.at(target_idx).second};
+            res.objects.twist = {zero_twist};
             res.obj_found = true;
         }
         else

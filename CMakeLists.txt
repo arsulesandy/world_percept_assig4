@@ -64,6 +64,7 @@ find_package(catkin REQUIRED COMPONENTS
 ## Generate services in the 'srv' folder
 add_service_files(
   FILES
+  DirectPose.srv
   UpdateObjectList.srv
   SetInitTiagoPose.srv
   GetSceneObjectList.srv

@@ -1,11 +1,20 @@
 <?xml version="1.0"?>
 <launch>
 
+  <arg name="queries_root" default="$(env HOME)/ssy236_arsule"/>
+
+  <!-- Load configuration for saving asserted queries -->
+  <rosparam file="$(find world_percept_assig4)/config/loadKnowledge.yaml" command="load"/>
+
   <!-- rosprolog for storing & providing ontology services -->
-  <param name="initial_package" type="string" value="world_percept_assig3" />
+  <param name="initial_package" type="string" value="world_percept_assig4" />
   <node name="rosprolog" pkg="rosprolog" type="rosprolog_node" output="screen"/>
 
   <!-- Task 3: reasoning_node -->
-  <node name="reasoning_node" pkg="world_percept_assig3" type="reasoning_node" output="screen" />
+  <node name="reasoning_node"
+        pkg="world_percept_assig4"
+        type="reasoning_node"
+        args="$(arg queries_root)"
+        output="screen" />
 
 </launch>

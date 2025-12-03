@@ -12,6 +12,9 @@
 
 #include <cctype> //library needed for the toupper function
 #include <cmath>
+#include <algorithm>
+#include <stdexcept>
+#include <sstream>
 
 class WorldInfo
 {
@@ -48,7 +51,7 @@ public:
         client_map_generator_ = nh.serviceClient<world_percept_assig4::UpdateObjectList>(srv_update_obj_name_);
         // create a client for the reasoning node service to assert knowledge
         srv_assert_knowledge_name_ = "assert_knowledge";
-        client_reasoning_ = nh.serviceClient<world_percept_assig3::UpdateObjectList>(srv_assert_knowledge_name_);
+        client_reasoning_ = nh.serviceClient<world_percept_assig4::UpdateObjectList>(srv_assert_knowledge_name_);
 
         // Wait for the service to be advertised
         ROS_INFO("Waiting for service %s to be advertised...", srv_update_obj_name_.c_str());
@@ -56,8 +59,10 @@ public:
 
         if(!service_found)
         {
-            ROS_ERROR("Failed to call service %s", srv_update_obj_name_.c_str());
-            exit;
+            std::ostringstream err;
+            err << "Service " << srv_update_obj_name_ << " was not advertised. Cannot continue.";
+            ROS_FATAL("%s", err.str().c_str());
+            throw std::runtime_error(err.str());
         }
 
         ROS_INFO_STREAM("Connected to service: "<<srv_update_obj_name_);
@@ -138,10 +143,12 @@ private:
             // If the obj name is not found in the seen vector, this means that the robot has seen a new object for the first time and it should add it to the seen vector and call the service update_object_list
             if (it == v_seen_obj_.end()) {
 
-                world_percept_assig3::UpdateObjectList srv;
+                world_percept_assig4::UpdateObjectList srv;
 
                 srv.request.object_name = s;
                 srv.request.object_pose = obj_pose;
+
+                bool map_updated = false;
 
                 if (client_map_generator_.call(srv))
                 {
@@ -152,6 +159,7 @@ private:
                         v_seen_obj_.push_back(s);
 
                         ROS_INFO_STREAM("Object ["<<s<<"] added to the list");
+                        map_updated = true;
                     }
                 }
                 else
@@ -159,29 +167,24 @@ private:
                     ROS_ERROR_STREAM("Failed to call service "<<srv_update_obj_name_);
                 }
 
-                // call the reasoning service
-                world_percept_assig3::UpdateObjectList srv_reasoning;
-                //before calling the srv, make sure that the first letter of the "s" is capitalized
-                std::string capitalized_s = capitalizeFirstLetter(s);
-                srv_reasoning.request.object_name= capitalized_s; //I just need to send the ID of the object
-
-                if(client_reasoning_.call(srv_reasoning))
+                if (map_updated)
                 {
-                    ROS_WARN_STREAM ("Creating a new instance of: "<< capitalized_s);
+                    // call the reasoning service
+                    world_percept_assig4::UpdateObjectList srv_reasoning;
+                    //before calling the srv, make sure that the first letter of the "s" is capitalized
+                    std::string capitalized_s = capitalizeFirstLetter(s);
+                    srv_reasoning.request.object_name= capitalized_s; //I just need to send the ID of the object
 
-                    ROS_INFO_STREAM ("New instance included in knowledge: "<<(int)srv_reasoning.response.confirmation);
-
-                    if(srv_reasoning.response.confirmation)
+                    if(client_reasoning_.call(srv_reasoning))
                     {
-                        v_seen_obj_.push_back(s);
-                        ROS_INFO_STREAM("Object ["<<s<<"] added to the list");
+                        ROS_WARN_STREAM ("Creating a new instance of: "<< capitalized_s);
+
+                        ROS_INFO_STREAM ("New instance included in knowledge: "<<(int)srv_reasoning.response.confirmation);
                     }
-
-
-                }
-                else
-                {
-                   ROS_ERROR_STREAM("Failed to call service "<<srv_assert_knowledge_name_);
+                    else
+                    {
+                       ROS_ERROR_STREAM("Failed to call service "<<srv_assert_knowledge_name_);
+                    }
                 }
             }
         } //if d

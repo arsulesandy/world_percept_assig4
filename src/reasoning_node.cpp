@@ -1,10 +1,7 @@
 #include <ros/ros.h>
-#include <iostream>
-#include <string>
-#include <sstream>
-#include <sstream>
-#include <iostream>
 #include <fstream>
+#include <sstream>
+#include <string>
 
 #include <rosprolog/rosprolog_client/PrologClient.h>
 
@@ -23,6 +20,7 @@ private:
 
     //Variable to save our preference to save or not the asserted queries
     bool m_query_flag_save;
+    std::ofstream query_log_;
 public:
 
     Reasoner(ros::NodeHandle &nh)
@@ -41,18 +39,36 @@ public:
     };
 
     ~Reasoner(){
-
+        if (query_log_.is_open())
+        {
+            query_log_.close();
+        }
     };
 
-   //TODO A04.T02: This function should open a file if the path of the file is found, otherwise it should print out that the file or directory were not found (1 pt)
-    void setOutQueriesFile(string QueryfileName)
+    void setOutQueriesFile(const std::string &QueryfileName)
     {
-
+        query_log_.close();
+        query_log_.open(QueryfileName.c_str(), std::ios::app);
+        if (!query_log_.is_open())
+        {
+            ROS_ERROR_STREAM("Unable to open file for saving queries: " << QueryfileName);
+            this->m_query_flag_save = false;
+            return;
+        }
+        ROS_INFO_STREAM("Saving asserted queries to: " << QueryfileName);
         this->m_query_flag_save=true; //This means that I want to save the queries in a file
     }
 
 private:    
 
+    void logQuery(const std::string &query)
+    {
+        if (m_query_flag_save && query_log_.is_open())
+        {
+            query_log_ << query << std::endl;
+            query_log_.flush();
+        }
+    }
 
      /**
      * @brief Callback function for the service that adds objects to the map_objects list
@@ -88,6 +104,7 @@ private:
         std::string query = "get_class('" + className + "').";
 
         ROS_INFO_STREAM("query: "<<query);
+        logQuery(query);
 
         PrologQuery bdgs = pl_.query(query);
 
@@ -107,6 +124,7 @@ private:
         std::string query = "create_instance_from_class('" + className + "', " + std::to_string(ID_) + ", Instance).";
 
         ROS_INFO_STREAM("query: "<<query);
+        logQuery(query);
 
         PrologQuery bdgs = pl_.query(query);
 
@@ -139,28 +157,30 @@ int main(int argc, char *argv[]) {
 
    //+ Information about the path for the file that will save the queries
   std::string saveFilePath;
-  saveFilePath = argv[1]; // This means that the node expects a path value as input. This means that we need to run this node as follows: rosrun world_percept
+  if (argc > 1)
+  {
+    saveFilePath = argv[1];
+  }
 
- 
-   bool saveQueries_flag; //variable that will receive the value from the yaml file
+  bool saveQueries_flag = false;
+  nh.param("read_prolog_queries/save_flag", saveQueries_flag, false);
 
-   //TODO A04.T02: Retrieve the variable from the yaml file and save it in the new variable "saveQueries_flag" (0.25 pts) 
-   std::string savedQueryFile;
+  std::string savedQueryFile;
+  nh.param("read_prolog_queries/saved_query_file", savedQueryFile, std::string("savedQueries.txt"));
 
-   if(saveQueries_flag)
-    { //If the flag is true, then we will configure the file to save the asserted queries
-         //TODO A04.T02: Include the code to load the rosparam from a yaml file (0.75 pt)
-         // First define a new string variable "savedQueryFile"
-         // Then load the yaml parameter in the new variable
-       
-        //This node now needs a path as input when we run it. This path is addedd to the obtain variable from the yaml file, as follows
-        savedQueryFile= saveFilePath+savedQueryFile;
-        ROS_INFO_STREAM("query_file: "<< savedQueryFile);
+  if(saveQueries_flag)
+   {
+        if (!saveFilePath.empty() && saveFilePath.back() != '/')
+        {
+            saveFilePath.push_back('/');
+        }
 
-        //Now we call a new function which will create and open the new file
-        myReasoner.setOutQueriesFile(savedQueryFile);
-     
-    }
+        const std::string full_path = saveFilePath + savedQueryFile;
+        ROS_INFO_STREAM("query_file: "<< full_path);
+
+        myReasoner.setOutQueriesFile(full_path);
+    
+   }
 
   ros::spin();
 

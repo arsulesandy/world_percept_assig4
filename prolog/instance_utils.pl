@@ -97,10 +97,9 @@ getClassPath(Class, Class_path):-
 get_class(Class):-
     getClassPath(Class, Class_path),
     (   rdf(Class_path, rdf:type, owl:'Class')
-    ->  false                     % class already exists, do nothing
+    ->  true                     % class already exists, do nothing
     ;   rdf_assert(Class_path, rdf:type, owl:'Class'),
         rdf_global_id(ssy236Ontology:'SpatialThing', SuperClass),
         rdf_assert(Class_path, rdfs:subClassOf, SuperClass),
         format('New class created: ~w~n', [Class])
     ).
-

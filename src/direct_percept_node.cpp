@@ -14,7 +14,7 @@
 #include <tf2_ros/transform_listener.h>
 #include <visualization_msgs/Marker.h>
 
-#include "world_percept_assig3/direct_pose_srv.h"
+#include <world_percept_assig4/DirectPose.h>
 
 
 class DirectWorldInfo
@@ -85,6 +85,9 @@ private:
 
         std::string model_name = msg->name[i];
         geometry_msgs::Pose pose = msg->pose[i];
+
+        // Cache last known pose for service queries
+        last_poses_[model_name] = pose;
 
         // TF object to populate our TF message
         tf2::Transform tf;
@@ -171,8 +174,8 @@ private:
 
 
   bool service_callback(
-      world_percept_assig3::direct_pose_srv::Request &req,
-      world_percept_assig3::direct_pose_srv::Response &res)
+      world_percept_assig4::DirectPose::Request &req,
+      world_percept_assig4::DirectPose::Response &res)
   {
       const std::string &name = req.object_name;
 
