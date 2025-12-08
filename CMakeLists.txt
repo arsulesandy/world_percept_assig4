@@ -68,6 +68,8 @@ add_service_files(
   UpdateObjectList.srv
   SetInitTiagoPose.srv
   GetSceneObjectList.srv
+  LoadKnowledge.srv
+  ComputeTiagoTwist.srv
 )
 
 ## Generate actions in the 'action' folder
@@ -126,6 +128,7 @@ find_package(PkgConfig)
 pkg_check_modules(SWIPL REQUIRED swipl)
 include_directories(${SWIPL_INCLUDE_DIRS})
 link_directories(${SWIPL_LIBRARY_DIRS})
+find_package(Eigen3 REQUIRED)
 
 ###########
 ## Build ##
@@ -136,6 +139,7 @@ link_directories(${SWIPL_LIBRARY_DIRS})
 include_directories(
 # include
   ${catkin_INCLUDE_DIRS}
+  ${EIGEN3_INCLUDE_DIRS}
 )
 
 ## Declare a C++ library
@@ -174,6 +178,14 @@ target_link_libraries(map_generator_node ${catkin_LIBRARIES}  ${roscpp_LIBRARIES
 add_executable(reasoning_node src/reasoning_node.cpp)
 add_dependencies(reasoning_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 target_link_libraries(reasoning_node  ${catkin_LIBRARIES})
+
+add_executable(knowledge_node src/knowledge_node.cpp)
+add_dependencies(knowledge_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+target_link_libraries(knowledge_node  ${catkin_LIBRARIES})
+
+add_executable(tiago_control_node src/tiago_control_node.cpp)
+add_dependencies(tiago_control_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+target_link_libraries(tiago_control_node  ${catkin_LIBRARIES})
 
 ## Rename C++ executable without prefix
 ## The above recommended prefix causes long target names, the following renames the

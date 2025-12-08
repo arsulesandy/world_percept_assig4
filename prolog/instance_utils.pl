@@ -55,8 +55,6 @@ of the predicates
 % @param Instance_ID	is the new ID that the instance will have
 % @param Instance	asserted new instance
 
-% TODO: This prolog query should check if the class we want to insert exist in the ontology. IF the class does not exits it should create a parent class, then the new instance.
-
 create_instance_from_class(Class, Instance_ID, Instance) :-
 	% Check ID and class path
 	getClassPath(Class,Class_path),
@@ -93,7 +91,6 @@ getClassPath(Class, Class_path):-
 %					Class could be of two forms:
 %					Class='Orange'  <- make sure this class exist in the ontology "ssy236Ontology"
 
-% TODO: A3.T02, properly define this predicate to check if  class already exists in the ontology ssy236Ontology. If the class does not exist, we need to assert a new one, otherwise nothing will happen.
 get_class(Class):-
     getClassPath(Class, Class_path),
     (   rdf(Class_path, rdf:type, owl:'Class')

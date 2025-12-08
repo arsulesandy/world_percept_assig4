@@ -24,6 +24,7 @@ private:
     std::string subs_topic_name_;        ///< gazebo model state topic name
     ros::Subscriber sub_gazebo_data_;    ///< Subscriber gazebo model_states
     std::map<std::string, geometry_msgs::Pose> last_poses_;
+    std::map<std::string, ros::Time> last_stamp_;
     ros::ServiceServer srv_direct_pose_;
 
     tf2_ros::Buffer tf_buffer_;
@@ -102,10 +103,16 @@ private:
         //TODO: You need to also make some modification to the launch file.
         // You need to check which frame_id is defined in the launch file as the reference frame
         ts.header.frame_id = "world";
-        // Set the time stamp for the message
-        ts.header.stamp = aux_time;
         // Set the name for the TF
         ts.child_frame_id = model_name + "_direct";
+        // Set the time stamp for the message, enforcing monotonically increasing stamps per frame
+        ros::Time desired_stamp = aux_time;
+        ros::Time &prev_stamp = last_stamp_[ts.child_frame_id];  // creates entry if missing
+        if (desired_stamp <= prev_stamp) {
+            desired_stamp = prev_stamp + ros::Duration(1e-6);  // nudge forward
+        }
+        ts.header.stamp = desired_stamp;
+        prev_stamp = desired_stamp;
 
         // Small log for first few objects so it doesn't spam
         if (i < 5) {

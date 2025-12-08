@@ -28,11 +28,7 @@
   <!-- To launch rviz and visualize the robot and its sensors, uncomment the below line-->
   <node name="rviz" pkg="rviz" type="rviz" args="-d $(find tiago_gazebo)/config/tiago.rviz"/>
 
-
-  <!-- Launch TF -->
-  <!-- TODO- Task 1= You need to create a static transformation between /odom and /world so they are the same. You can look at the below line to see an example. (1pt) -->
-
-  <node pkg="tf" type="static_transform_publisher" name="odom_to_world" args="0 0 0 0 0 0 odom world 100"/>
-
+  <!-- Task 1: provide a static transformation between /world and /odom so TF consumers can treat them as the same origin. -->
+  <node pkg="tf2_ros" type="static_transform_publisher" name="world_to_odom" args="0 0 0 0 0 0 world odom"/>
 
 </launch>

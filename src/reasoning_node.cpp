@@ -1,7 +1,10 @@
 #include <ros/ros.h>
-#include <fstream>
-#include <sstream>
+#include <iostream>
 #include <string>
+#include <sstream>
+#include <sstream>
+#include <iostream>
+#include <fstream>
 
 #include <rosprolog/rosprolog_client/PrologClient.h>
 
@@ -11,7 +14,7 @@ using namespace std;
 
 class Reasoner
 {
-private: 
+private:
     PrologClient pl_;
     int ID_;
 
@@ -20,7 +23,7 @@ private:
 
     //Variable to save our preference to save or not the asserted queries
     bool m_query_flag_save;
-    std::ofstream query_log_;
+    std::ofstream out_queries_file_;
 public:
 
     Reasoner(ros::NodeHandle &nh)
@@ -39,36 +42,30 @@ public:
     };
 
     ~Reasoner(){
-        if (query_log_.is_open())
-        {
-            query_log_.close();
-        }
+        out_queries_file_.close();
     };
 
-    void setOutQueriesFile(const std::string &QueryfileName)
+   //TODO A04.T02: This function should open a file if the path of the file is found, otherwise it should print out that the file or directory were not found (1 pt)
+    void setOutQueriesFile(string QueryfileName)
     {
-        query_log_.close();
-        query_log_.open(QueryfileName.c_str(), std::ios::app);
-        if (!query_log_.is_open())
+        out_queries_file_.close();
+        out_queries_file_.clear();
+        out_queries_file_.open(QueryfileName, std::ios::out | std::ios::app);
+
+        if(out_queries_file_.is_open())
         {
-            ROS_ERROR_STREAM("Unable to open file for saving queries: " << QueryfileName);
-            this->m_query_flag_save = false;
-            return;
+            ROS_INFO_STREAM("query_file: "<< QueryfileName);
+            this->m_query_flag_save=true; //This means that I want to save the queries in a file
         }
-        ROS_INFO_STREAM("Saving asserted queries to: " << QueryfileName);
-        this->m_query_flag_save=true; //This means that I want to save the queries in a file
-    }
-
-private:    
-
-    void logQuery(const std::string &query)
-    {
-        if (m_query_flag_save && query_log_.is_open())
+        else
         {
-            query_log_ << query << std::endl;
-            query_log_.flush();
+            ROS_ERROR_STREAM("File not found and exit the function");
+            this->m_query_flag_save=false;
         }
     }
+
+private:
+
 
      /**
      * @brief Callback function for the service that adds objects to the map_objects list
@@ -82,68 +79,97 @@ private:
         ROS_INFO_STREAM("Got new object: " << req.object_name);
         std::string object;
 
+        //TODO: Modify this callback function to first verify that the seen object has a class, then the seen object can be asserted into the knowledge base. The response of this function is true if the assertion of knowledge is succesful.
+
         object=req.object_name;
         res.confirmation = false;
 
-        getClass(object);
+        bool has_class = getClass(object);
 
-        if(assertKnowledge(object))
+        if(has_class)
         {
-            res.confirmation = true;
-            ++ID_;
+            res.confirmation = assertKnowledge(object);
         }
-
+        else
+        {
+            ROS_WARN_STREAM("Could not verify or create class for: "<<object);
+        }
 
         return res.confirmation;
     }
 
 
-    void getClass(std::string className)
+    bool getClass(std::string className)
     {
 
-        std::string query = "get_class('" + className + "').";
+        // TODO: Save the query you want to ask Prolog into the variable "query", this variable is the prolog predicate that we define in the file "instance_utils"
+        std::string query= "get_class('"+className+"').";
 
         ROS_INFO_STREAM("query: "<<query);
-        logQuery(query);
 
         PrologQuery bdgs = pl_.query(query);
 
-        for (PrologQuery::iterator it = bdgs.begin(); it != bdgs.end(); ++it)
+        bool res = false;
+        for (auto &it : bdgs)
         {
+            res = true;
+            ROS_INFO_STREAM("A new class was created in the ontology");
             break;
         }
 
         bdgs.finish();
 
+        if(m_query_flag_save && out_queries_file_.is_open())
+        {
+            out_queries_file_<<query<<std::endl;
+        }
+
+        return res;
     }
 
     bool assertKnowledge(std::string className)
     {
         std::string instanceName;
 
-        std::string query = "create_instance_from_class('" + className + "', " + std::to_string(ID_) + ", Instance).";
+        // TODO: Save the query you want to ask Prolog into the variable "query", this variable is the prolog predicate that we define in the file "instance_utils"
+        std::stringstream ss;
+        ss<<"create_instance_from_class('"<<className<<"',"<<ID_<<",Instance).";
+        std::string query= ss.str();
 
         ROS_INFO_STREAM("query: "<<query);
-        logQuery(query);
 
         PrologQuery bdgs = pl_.query(query);
 
-        bool result = false;
-        for(PrologQuery::iterator it=bdgs.begin(); it != bdgs.end(); ++it)
+        bool got_instance=false;
+
+        for(PrologQuery::iterator it=bdgs.begin(); it != bdgs.end(); it++)
         {
-            result = true;
-            break;
+            for (auto val : *it)
+            {
+                //TODO: Retrive the value from Prolog
+                if(val.first == "Instance")
+                {
+                    instanceName = val.second.toString();
+                }
+                ROS_WARN_STREAM("new instance in knowledge base: "<<instanceName);
+                got_instance=true;
+            }
+
         }
 
         bdgs.finish();
 
-        if(result)
+        if(got_instance && m_query_flag_save && out_queries_file_.is_open())
         {
-            instanceName = "http://www.chalmers.se/ontologies/ssy236Ontology.owl#" + className + "_" + std::to_string(ID_);
-            ROS_WARN_STREAM("new instance in knowledge base: "<<instanceName);
+            out_queries_file_<<query<<std::endl;
         }
 
-        return result;
+        if(got_instance)
+        {
+            ID_++;
+        }
+
+        return got_instance;
     }
 
 }; //class Reasoner
@@ -151,36 +177,57 @@ private:
 int main(int argc, char *argv[]) {
   ros::init(argc, argv, "reasoning_node");
 
-  ros::NodeHandle nh;   
-  
+  ros::NodeHandle nh;
+
+  if(argc < 2)
+  {
+      ROS_ERROR_STREAM("Missing base path for query file. Usage: rosrun world_percept_assig4 reasoning_node <path>");
+      return 1;
+  }
+
   Reasoner myReasoner(nh);
 
    //+ Information about the path for the file that will save the queries
   std::string saveFilePath;
-  if (argc > 1)
+  saveFilePath = argv[1]; // This means that the node expects a path value as input. This means that we need to run this node as follows: rosrun world_percept
+
+  if(!saveFilePath.empty() && saveFilePath.back()!='/')
   {
-    saveFilePath = argv[1];
+      saveFilePath.push_back('/');
   }
 
-  bool saveQueries_flag = false;
-  nh.param("read_prolog_queries/save_flag", saveQueries_flag, false);
 
-  std::string savedQueryFile;
-  nh.param("read_prolog_queries/saved_query_file", savedQueryFile, std::string("savedQueries.txt"));
+   bool saveQueries_flag=false; //variable that will receive the value from the yaml file
 
-  if(saveQueries_flag)
+   //TODO A04.T02: Retrieve the variable from the yaml file and save it in the new variable "saveQueries_flag" (0.25 pts)
+   if(!nh.getParam("read_prolog_queries/save_flag", saveQueries_flag))
    {
-        if (!saveFilePath.empty() && saveFilePath.back() != '/')
+       ROS_WARN_STREAM("Parameter read_prolog_queries/save_flag not found, defaulting to false");
+   }
+   std::string savedQueryFile;
+
+   if(saveQueries_flag)
+    { //If the flag is true, then we will configure the file to save the asserted queries
+         //TODO A04.T02: Include the code to load the rosparam from a yaml file (0.75 pt)
+         // First define a new string variable "savedQueryFile"
+         // Then load the yaml parameter in the new variable
+         if(!nh.getParam("read_prolog_queries/saved_query_file", savedQueryFile))
+         {
+             ROS_ERROR_STREAM("Parameter read_prolog_queries/saved_query_file not found");
+             saveQueries_flag=false;
+         }
+
+        if(saveQueries_flag)
         {
-            saveFilePath.push_back('/');
+            //This node now needs a path as input when we run it. This path is addedd to the obtain variable from the yaml file, as follows
+            savedQueryFile= saveFilePath+savedQueryFile;
+            ROS_INFO_STREAM("query_file: "<< savedQueryFile);
+
+            //Now we call a new function which will create and open the new file
+            myReasoner.setOutQueriesFile(savedQueryFile);
         }
 
-        const std::string full_path = saveFilePath + savedQueryFile;
-        ROS_INFO_STREAM("query_file: "<< full_path);
-
-        myReasoner.setOutQueriesFile(full_path);
-    
-   }
+    }
 
   ros::spin();
 
